@@ -1,3 +1,5 @@
+<img src="gateway/smsgw/web/icon.svg" width="72" alt="">
+
 # SMS Gateway voor Raspberry Pi
 
 Een sms-gateway op een **Raspberry Pi Zero 2 W** met het **Mcuzone RPi0_CAT1/EU**-bordje (4G Cat.1-EU,
@@ -139,3 +141,6 @@ install.sh            installatie op Raspberry Pi OS Lite
 image/stage-smsgw/    pi-gen-stage voor het kant-en-klare image
 .github/workflows/    GitHub Actions-workflow die het image bouwt
 ```
+
+## Huisstijl
+De gateway volgt de huisstijl van SBL StemBureauLogistiek, zie [HUISSTIJL.md](HUISSTIJL.md).

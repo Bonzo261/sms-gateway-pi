@@ -185,7 +185,7 @@ async function boot() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   $("#pwBanner").classList.toggle("hidden", !me.default_password);
-  $("#brandDevice").textContent = me.device_name || "Raspberry Pi";
+  $("#brandDevice").textContent = $("#brandDeviceM").textContent = me.device_name || "Raspberry Pi";
   document.title = `SMS Gateway · ${me.device_name || ""}`;
   route();
   pollStatus();
@@ -198,11 +198,12 @@ async function pollStatus() {
   try {
     status = await api("/api/status");
     $("#liveDot").className = "live " + (status.modem.present ? "ok" : "bad");
+    $("#liveDotM").className = $("#liveDot").className;
     $("#liveText").textContent = status.modem.present ? (status.modem.operator || "Modem actief") : "Geen modem";
     if ($('.page[data-page="dashboard"]').classList.contains("on")) renderDashboard();
     $("#simCard").classList.toggle("hidden", status.modem.backend !== "simulator");
   } catch (e) {
-    $("#liveDot").className = "live bad"; $("#liveText").textContent = "Geen verbinding";
+    $("#liveDot").className = $("#liveDotM").className = "live bad"; $("#liveText").textContent = "Geen verbinding";
   }
   pollTimer = setTimeout(pollStatus, 5000);
 }
