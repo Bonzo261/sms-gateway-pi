@@ -9,9 +9,9 @@ APP=/opt/sms-gateway
 echo "==> Pakketten installeren"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    python3 modemmanager usbutils avahi-daemon polkitd 2>/dev/null \
+    python3 modemmanager network-manager usbutils avahi-daemon polkitd 2>/dev/null \
   || DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    python3 modemmanager usbutils avahi-daemon policykit-1
+    python3 modemmanager network-manager usbutils avahi-daemon policykit-1
 
 echo "==> Bestanden kopiëren naar $APP"
 install -d "$APP"
@@ -23,6 +23,7 @@ echo "==> Systeem inrichten"
 bash "$APP/system/setup.sh"
 systemctl daemon-reload
 systemctl restart polkit 2>/dev/null || true
+systemctl reload NetworkManager 2>/dev/null || true
 systemctl restart ModemManager sms-gateway
 
 IP=$(hostname -I | awk '{print $1}')

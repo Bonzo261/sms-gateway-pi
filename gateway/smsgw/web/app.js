@@ -77,7 +77,91 @@ $("#loginForm").addEventListener("submit", async e => {
   try {
     await api("/api/login", { method: "POST", body: { password: $("#loginPw").value } });
     $("#loginPw").value = "";
-    boot();
+    // ---------------------------------------------------------------- 4G-back-up
+function renderLte() {
+  const n = status?.network || {}, l = n.lte || {};
+  let html;
+  if (!l.enabled) html = "Uit: de SIM-kaart wordt alleen voor sms gebruikt";
+  else if (!l.found) html = l.error ? `⚠ ${esc(l.error)}` : "Wachten op de 4G-module…";
+  else {
+    const used = fmtBytes(n.lte_bytes);
+    html = `<span>${n.lte_connected ? "✓ Klaar als back-up" : "Niet verbonden"}${n.via === "4G" ? " · <strong>nu in gebruik</strong>" : ""}` +
+      `<br><small>${esc(l.device || "")}${used ? " · verbruik sinds opstarten: " + used : ""}${l.error ? " · ⚠ " + esc(l.error) : ""}</small></span>`;
+  }
+  $("#lteNow").innerHTML = html;
+}
+async function saveLte(msg) {
+  if (await saveSettings({ lte_backup: $("#lteOn").checked, lte_apn: $("#lteApn").value }, msg)) setTimeout(async () => { await pollStatus(); renderLte(); }, 4000);
+}
+$("#lteOn").onchange = () => saveLte($("#lteOn").checked ? "4G-back-up staat aan" : "4G-back-up staat uit");
+$("#lteForm").onsubmit = e => { e.preventDefault(); saveLte("4G-instellingen opgeslagen"); };
+
+// ---------------------------------------------------------------- wifi
+const wbars = sig => `<span class="wbars" title="${sig}%">${[1, 2, 3, 4].map(i => `<i class="${sig >= i * 22 ? "on" : ""}"></i>`).join("")}</span>`;
+const LOCK = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;opacity:.6"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z"/></svg>';
+let wifiNet = null;
+async function loadWifi() {
+  let w;
+  try { w = await api("/api/wifi"); } catch (e) { $("#wifiNow").textContent = e.message; return; }
+  const card = $("#wifiCard");
+  if (!w.available) {
+    $("#wifiNow").textContent = w.error || "Wifi niet beschikbaar";
+    $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = true);
+    return;
+  }
+  $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = false);
+  $("#wifiRadio").checked = w.radio;
+  $("#wifiNow").innerHTML = !w.radio ? "Wifi staat uit"
+    : w.ssid ? `${wbars(w.signal)}<span>Verbonden met <strong>${esc(w.ssid)}</strong>${w.ip ? " · " + esc(w.ip) : ""}</span>`
+    : "Niet verbonden met wifi";
+  $("#wifiSaved").innerHTML = (w.saved || []).length ? `<div class="wifi-saved">${w.saved.map(n =>
+    `<span class="chip">${esc(n.name)} <button type="button" data-forget="${esc(n.name)}" title="Vergeten">×</button></span>`).join("")}</div>` : "";
+  card.dataset.connected = w.ssid || "";
+}
+$("#wifiRadio").onchange = async e => {
+  try { await api("/api/wifi/radio", { method: "POST", body: { on: e.target.checked } }); toast(e.target.checked ? "Wifi staat aan" : "Wifi staat uit"); setTimeout(loadWifi, 1500); }
+  catch (err) { e.target.checked = !e.target.checked; fail(err); }
+};
+$("#wifiScan").onclick = async () => {
+  const b = $("#wifiScan"); b.disabled = true; b.textContent = "Zoeken…";
+  try {
+    const r = await api("/api/wifi/scan", { method: "POST" });
+    $("#wifiList").innerHTML = r.networks.length ? r.networks.map((n, i) => `<div class="wifi-net" data-i="${i}">
+      ${wbars(n.signal)}<span class="grow">${esc(n.ssid)}</span>${n.in_use ? '<span class="chip ok">verbonden</span>' : ""}${n.secure ? LOCK : ""}</div>`).join("")
+      : '<p class="muted small">Geen netwerken gevonden.</p>';
+    $("#wifiList").nets = r.networks;
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Netwerken zoeken"; }
+};
+function openWifi(net) {
+  wifiNet = net;
+  $("#wifiDlgTitle").textContent = net ? `Verbinden met ${net.ssid}` : "Verborgen netwerk";
+  $("#wifiSsidWrap").classList.toggle("hidden", !!net);
+  $("#wifiPwWrap").classList.toggle("hidden", !!net && !net.secure);
+  $("#wifiShowWrap").classList.toggle("hidden", !!net && !net.secure);
+  $("#wifiSsid").value = ""; $("#wifiPw").value = ""; $("#wifiShowPw").checked = false; $("#wifiPw").type = "password";
+  $("#wifiDlg").showModal();
+}
+$("#wifiList").onclick = e => { const row = e.target.closest(".wifi-net"); if (!row) return; const n = $("#wifiList").nets[+row.dataset.i]; if (!n.in_use) openWifi(n); };
+$("#wifiHidden").onclick = () => openWifi(null);
+$("#wifiShowPw").onchange = e => $("#wifiPw").type = e.target.checked ? "text" : "password";
+$("#wifiForm").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  const ssid = wifiNet ? wifiNet.ssid : $("#wifiSsid").value.trim();
+  const b = $("#wifiGo"); b.disabled = true; b.textContent = "Verbinden…";
+  try {
+    const r = await api("/api/wifi/connect", { method: "POST", body: { ssid, password: $("#wifiPw").value, hidden: !wifiNet } });
+    $("#wifiDlg").close(); toast(`Verbonden met ${ssid}${r.ip ? " (" + r.ip + ")" : ""}`); $("#wifiList").innerHTML = ""; loadWifi(); pollStatus();
+  } catch (err) { fail(err); } finally { b.disabled = false; b.textContent = "Verbinden"; }
+});
+$("#wifiSaved").onclick = async e => {
+  const name = e.target.dataset?.forget; if (!name) return;
+  const cur = $("#wifiCard").dataset.connected === name;
+  if (!confirm(`Wifi-netwerk ‘${name}’ vergeten?${cur ? " De gateway verbreekt dan de wifi-verbinding." : ""}`)) return;
+  try { await api("/api/wifi/forget", { method: "POST", body: { name } }); toast("Netwerk vergeten"); loadWifi(); } catch (err) { fail(err); }
+};
+
+boot();
   } catch (err) { $("#loginErr").textContent = err.message; }
 });
 $("#logoutBtn").onclick = async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); showLogin(); };
@@ -157,8 +241,9 @@ function renderDashboard() {
     ["Netwerk", (m.access_tech || "").toUpperCase()], ["Eigen nummer", (m.own_numbers || []).join(", ")],
     ["Model", [m.manufacturer, m.model].filter(Boolean).join(" ")], ["Firmware", m.revision], ["IMEI", m.imei],
   ]) : `<dt>Status</dt><dd>${esc(m.error || "Geen modem")}</dd>`;
-  const sy = s.system, hb = s.heartbeat;
+  const sy = s.system, hb = s.heartbeat, n = s.network || {};
   $("#sysKv").innerHTML = kv([
+    ["Internet via", netLabel(n)],
     ["Hostnaam", s.hostname], ["IP-adres", (sy.ips || []).map(i => `${i.ip} (${i.iface})`).join(", ")],
     ["CPU-temperatuur", sy.cpu_temp != null ? `${sy.cpu_temp} °C` : null], ["Aan sinds", fmtDur(sy.uptime_s)],
     ["Geheugen vrij", sy.memory ? `${sy.memory.available_mb} / ${sy.memory.total_mb} MB` : null],
@@ -166,6 +251,17 @@ function renderDashboard() {
     ["Actieve regels", s.active_rules],
     ["Heartbeat", !hb.enabled ? "uit" : hb.at ? `${hb.ok ? "✓" : "✗"} ${fmtTime(hb.at)} (${hb.info})` : `aan, elke ${hb.interval} min`],
   ]);
+}
+const CONN_NL = { full: "", limited: " (beperkt)", portal: " (inlogpagina)", none: " (geen internet)", unknown: "" };
+function netLabel(n) {
+  if (!n || !n.via) return n && n.error ? n.error : "–";
+  let t = n.via + (CONN_NL[n.connectivity] ?? "");
+  if (n.via === "4G") t += " ⚠ back-up actief";
+  return t;
+}
+function fmtBytes(b) {
+  if (b == null) return null;
+  return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " kB";
 }
 $("#fwdToggle").onchange = async e => {
   try { await api("/api/settings", { method: "PUT", body: { forwarding_enabled: e.target.checked } });
@@ -367,6 +463,9 @@ async function loadSettings() {
   $("#hbOn").checked = s.heartbeat_enabled; $("#hbUrl").value = s.heartbeat_url; $("#hbInt").value = s.heartbeat_interval;
   $("#hbHn").value = s.heartbeat_header_name; $("#hbHv").value = s.heartbeat_header_value;
   $("#apiOn").checked = s.send_api_enabled; $("#apiKey").value = s.api_key; $("#apiKey").type = "password"; $("#apiShow").textContent = "Toon";
+  loadWifi();
+  $("#lteOn").checked = s.lte_backup; $("#lteApn").value = s.lte_apn || "";
+  renderLte();
   const hb = status?.heartbeat;
   $("#hbLast").textContent = hb?.at ? `Laatste: ${fmtTime(hb.at)} – ${hb.ok ? "gelukt" : "mislukt"} (${hb.info})` : "";
 }
@@ -403,6 +502,90 @@ $("#pwForm").onsubmit = async e => {
     await api("/api/settings/password", { method: "POST", body: { current: $("#pwCur").value, new: $("#pwNew").value } });
     $("#pwCur").value = $("#pwNew").value = ""; $("#pwBanner").classList.add("hidden"); toast("Wachtwoord gewijzigd");
   } catch (err) { fail(err); }
+};
+
+// ---------------------------------------------------------------- 4G-back-up
+function renderLte() {
+  const n = status?.network || {}, l = n.lte || {};
+  let html;
+  if (!l.enabled) html = "Uit: de SIM-kaart wordt alleen voor sms gebruikt";
+  else if (!l.found) html = l.error ? `⚠ ${esc(l.error)}` : "Wachten op de 4G-module…";
+  else {
+    const used = fmtBytes(n.lte_bytes);
+    html = `<span>${n.lte_connected ? "✓ Klaar als back-up" : "Niet verbonden"}${n.via === "4G" ? " · <strong>nu in gebruik</strong>" : ""}` +
+      `<br><small>${esc(l.device || "")}${used ? " · verbruik sinds opstarten: " + used : ""}${l.error ? " · ⚠ " + esc(l.error) : ""}</small></span>`;
+  }
+  $("#lteNow").innerHTML = html;
+}
+async function saveLte(msg) {
+  if (await saveSettings({ lte_backup: $("#lteOn").checked, lte_apn: $("#lteApn").value }, msg)) setTimeout(async () => { await pollStatus(); renderLte(); }, 4000);
+}
+$("#lteOn").onchange = () => saveLte($("#lteOn").checked ? "4G-back-up staat aan" : "4G-back-up staat uit");
+$("#lteForm").onsubmit = e => { e.preventDefault(); saveLte("4G-instellingen opgeslagen"); };
+
+// ---------------------------------------------------------------- wifi
+const wbars = sig => `<span class="wbars" title="${sig}%">${[1, 2, 3, 4].map(i => `<i class="${sig >= i * 22 ? "on" : ""}"></i>`).join("")}</span>`;
+const LOCK = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;opacity:.6"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z"/></svg>';
+let wifiNet = null;
+async function loadWifi() {
+  let w;
+  try { w = await api("/api/wifi"); } catch (e) { $("#wifiNow").textContent = e.message; return; }
+  const card = $("#wifiCard");
+  if (!w.available) {
+    $("#wifiNow").textContent = w.error || "Wifi niet beschikbaar";
+    $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = true);
+    return;
+  }
+  $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = false);
+  $("#wifiRadio").checked = w.radio;
+  $("#wifiNow").innerHTML = !w.radio ? "Wifi staat uit"
+    : w.ssid ? `${wbars(w.signal)}<span>Verbonden met <strong>${esc(w.ssid)}</strong>${w.ip ? " · " + esc(w.ip) : ""}</span>`
+    : "Niet verbonden met wifi";
+  $("#wifiSaved").innerHTML = (w.saved || []).length ? `<div class="wifi-saved">${w.saved.map(n =>
+    `<span class="chip">${esc(n.name)} <button type="button" data-forget="${esc(n.name)}" title="Vergeten">×</button></span>`).join("")}</div>` : "";
+  card.dataset.connected = w.ssid || "";
+}
+$("#wifiRadio").onchange = async e => {
+  try { await api("/api/wifi/radio", { method: "POST", body: { on: e.target.checked } }); toast(e.target.checked ? "Wifi staat aan" : "Wifi staat uit"); setTimeout(loadWifi, 1500); }
+  catch (err) { e.target.checked = !e.target.checked; fail(err); }
+};
+$("#wifiScan").onclick = async () => {
+  const b = $("#wifiScan"); b.disabled = true; b.textContent = "Zoeken…";
+  try {
+    const r = await api("/api/wifi/scan", { method: "POST" });
+    $("#wifiList").innerHTML = r.networks.length ? r.networks.map((n, i) => `<div class="wifi-net" data-i="${i}">
+      ${wbars(n.signal)}<span class="grow">${esc(n.ssid)}</span>${n.in_use ? '<span class="chip ok">verbonden</span>' : ""}${n.secure ? LOCK : ""}</div>`).join("")
+      : '<p class="muted small">Geen netwerken gevonden.</p>';
+    $("#wifiList").nets = r.networks;
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Netwerken zoeken"; }
+};
+function openWifi(net) {
+  wifiNet = net;
+  $("#wifiDlgTitle").textContent = net ? `Verbinden met ${net.ssid}` : "Verborgen netwerk";
+  $("#wifiSsidWrap").classList.toggle("hidden", !!net);
+  $("#wifiPwWrap").classList.toggle("hidden", !!net && !net.secure);
+  $("#wifiShowWrap").classList.toggle("hidden", !!net && !net.secure);
+  $("#wifiSsid").value = ""; $("#wifiPw").value = ""; $("#wifiShowPw").checked = false; $("#wifiPw").type = "password";
+  $("#wifiDlg").showModal();
+}
+$("#wifiList").onclick = e => { const row = e.target.closest(".wifi-net"); if (!row) return; const n = $("#wifiList").nets[+row.dataset.i]; if (!n.in_use) openWifi(n); };
+$("#wifiHidden").onclick = () => openWifi(null);
+$("#wifiShowPw").onchange = e => $("#wifiPw").type = e.target.checked ? "text" : "password";
+$("#wifiForm").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  const ssid = wifiNet ? wifiNet.ssid : $("#wifiSsid").value.trim();
+  const b = $("#wifiGo"); b.disabled = true; b.textContent = "Verbinden…";
+  try {
+    const r = await api("/api/wifi/connect", { method: "POST", body: { ssid, password: $("#wifiPw").value, hidden: !wifiNet } });
+    $("#wifiDlg").close(); toast(`Verbonden met ${ssid}${r.ip ? " (" + r.ip + ")" : ""}`); $("#wifiList").innerHTML = ""; loadWifi(); pollStatus();
+  } catch (err) { fail(err); } finally { b.disabled = false; b.textContent = "Verbinden"; }
+});
+$("#wifiSaved").onclick = async e => {
+  const name = e.target.dataset?.forget; if (!name) return;
+  const cur = $("#wifiCard").dataset.connected === name;
+  if (!confirm(`Wifi-netwerk ‘${name}’ vergeten?${cur ? " De gateway verbreekt dan de wifi-verbinding." : ""}`)) return;
+  try { await api("/api/wifi/forget", { method: "POST", body: { name } }); toast("Netwerk vergeten"); loadWifi(); } catch (err) { fail(err); }
 };
 
 boot();

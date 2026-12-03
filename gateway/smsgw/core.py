@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
+from . import lte
 from .db import DB, now_ms
 
 log = logging.getLogger("gateway")
@@ -172,6 +173,8 @@ class Gateway:
         "sim_pin": "",
         "keep_days": 90,
         "send_api_enabled": True,
+        "lte_backup": True,
+        "lte_apn": "",
     }
 
     def __init__(self, db: DB, backend):
@@ -183,6 +186,9 @@ class Gateway:
         self.last_heartbeat = {"at": 0, "ok": None, "info": ""}
         self.no_modem_since = None
         self.seen = set()
+        self.network = {}
+        self.lte_state = {}
+        self.wake_network = threading.Event()
         self.stop = threading.Event()
         self.wake_sender = threading.Event()
         for k, v in self.DEFAULTS.items():
@@ -242,7 +248,7 @@ class Gateway:
     # ---- lussen ----
     def start(self):
         for target in (self._modem_loop, self._delivery_loop, self._heartbeat_loop, self._sender_loop,
-                       self._housekeeping_loop):
+                       self._housekeeping_loop, self._network_loop):
             threading.Thread(target=target, daemon=True, name=target.__name__).start()
 
     def _modem_loop(self):
@@ -368,6 +374,27 @@ class Gateway:
                     self.send_heartbeat()
             self.stop.wait(10)
 
+    def _network_loop(self):
+        """Houdt de 4G-back-upverbinding in de gewenste stand (elke minuut, of direct na een wijziging)."""
+        if self.modem.name == "simulator":
+            return
+        self.stop.wait(20)  # modem eerst laten opstarten
+        while not self.stop.is_set():
+            try:
+                self.lte_state = lte.apply(bool(self.setting("lte_backup")), self.setting("lte_apn") or "",
+                                           self.modem_status.get("net_iface"))
+                self.network = lte.status(self.modem_status.get("net_iface"))
+            except Exception as e:
+                log.warning("Netwerkcontrole mislukt: %s", e)
+            self.wake_network.wait(60)
+            self.wake_network.clear()
+
+    def network_status(self):
+        if self.modem.name == "simulator":
+            return {"via": "Ethernet", "connectivity": "full", "lte": {"enabled": bool(self.setting("lte_backup")),
+                    "found": True, "mode": "nic", "device": "usb0"}, "lte_connected": True, "lte_bytes": 1_234_567}
+        return {**self.network, "lte": self.lte_state}
+
     def _housekeeping_loop(self):
         while not self.stop.is_set():
             try:
@@ -386,6 +413,7 @@ class Gateway:
             "modem": self.modem_status,
             "stats": self.db.stats(),
             "active_rules": sum(1 for r in self.db.rules() if r["enabled"]),
+            "network": self.network_status(),
             "heartbeat": {**self.last_heartbeat, "enabled": bool(self.setting("heartbeat_enabled")),
                           "interval": self.setting("heartbeat_interval")},
             "system": {"cpu_temp": cpu_temp(), "uptime_s": uptime_s(), "memory": mem_info(),

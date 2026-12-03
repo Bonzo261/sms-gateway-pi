@@ -13,7 +13,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import core
+from . import core, wifi
 
 log = logging.getLogger("web")
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
@@ -351,6 +351,8 @@ def make_handler(app: App):
                     if k == "heartbeat_url" and v and not re.match(r"^https?://", v):
                         raise ApiError(400, "Heartbeat-URL moet met http:// of https:// beginnen")
                     db.set(k, v)
+                if "lte_backup" in b or "lte_apn" in b:
+                    gw.wake_network.set()
                 return self.json({"ok": True})
             if path == "/api/settings/password" and method == "POST":
                 b = self.body()
@@ -377,6 +379,26 @@ def make_handler(app: App):
                 except Exception as e:
                     raise ApiError(500, f"Herstart mislukt: {e}")
                 return self.json({"ok": True})
+            # wifi
+            if path.startswith("/api/wifi"):
+                try:
+                    if path == "/api/wifi" and method == "GET":
+                        return self.json({"ok": True, **wifi.status()})
+                    if path == "/api/wifi/scan" and method == "POST":
+                        return self.json({"ok": True, "networks": wifi.scan()})
+                    if path == "/api/wifi/connect" and method == "POST":
+                        b = self.body()
+                        st = wifi.connect(str(b.get("ssid", "")), str(b.get("password", "")), bool(b.get("hidden")))
+                        return self.json({"ok": True, **st})
+                    if path == "/api/wifi/forget" and method == "POST":
+                        wifi.forget(str(self.body().get("name", "")))
+                        return self.json({"ok": True})
+                    if path == "/api/wifi/radio" and method == "POST":
+                        wifi.set_radio(bool(self.body().get("on")))
+                        return self.json({"ok": True})
+                except wifi.WifiError as e:
+                    raise ApiError(400, str(e))
+
             if path == "/api/simulate" and method == "POST":
                 if gw.modem.name != "simulator":
                     raise ApiError(400, "Alleen beschikbaar in simulatormodus")

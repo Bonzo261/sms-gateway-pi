@@ -135,13 +135,30 @@
 
     <!-- INSTELLINGEN -->
     <section data-page="instellingen" class="page">
-      <header class="page-head"><div><h1>Instellingen</h1><p class="muted">Gateway, heartbeat, beveiliging</p></div></header>
+      <header class="page-head"><div><h1>Instellingen</h1><p class="muted">Gateway, wifi, heartbeat, beveiliging</p></div></header>
       <div class="grid2">
         <form class="card" id="genForm">
           <div class="card-head"><h2>Algemeen</h2></div>
           <label class="field"><span>Apparaatnaam</span><input id="setDevice" maxlength="60"><small>Komt mee in elke payload als <code>device</code>.</small></label>
           <label class="field"><span>SIM-pincode</span><input id="setPin" inputmode="numeric" autocomplete="off" placeholder="Leeg als de pincode uit staat"><small>Wordt automatisch ingevuld bij het opstarten.</small></label>
           <label class="field"><span>Berichten bewaren (dagen)</span><input id="setKeep" type="number" min="1" max="3650"></label>
+          <div class="row end"><button class="btn primary" type="submit">Opslaan</button></div>
+        </form>
+        <div class="card" id="wifiCard">
+          <div class="card-head"><h2>Wifi</h2><label class="switch" title="Wifi aan/uit"><input type="checkbox" id="wifiRadio"><i></i></label></div>
+          <div id="wifiNow" class="wifi-now muted">Laden…</div>
+          <div id="wifiSaved"></div>
+          <div class="row between" style="margin-top:12px">
+            <button class="btn text small" type="button" id="wifiHidden">Verborgen netwerk</button>
+            <button class="btn tonal" type="button" id="wifiScan">Netwerken zoeken</button>
+          </div>
+          <div id="wifiList" class="wifi-list"></div>
+        </div>
+        <form class="card" id="lteForm">
+          <div class="card-head"><h2>4G als back-up-internet</h2><label class="switch" title="Aan/uit"><input type="checkbox" id="lteOn"><i></i></label></div>
+          <p class="muted small">Valt Ethernet of wifi weg (of werkt het internet daarachter niet), dan gaat het verkeer automatisch via de SIM-kaart. Zo blijven sms'jes doorgestuurd worden. Hiervoor heb je een databundel nodig.</p>
+          <div id="lteNow" class="wifi-now muted">Laden…</div>
+          <label class="field" style="margin-top:14px"><span>APN (optioneel)</span><input id="lteApn" placeholder="Leeg = automatisch"><small>Alleen nodig als je provider een specifieke APN vereist (zie de info bij je SIM).</small></label>
           <div class="row end"><button class="btn primary" type="submit">Opslaan</button></div>
         </form>
         <form class="card" id="hbForm">
@@ -196,6 +213,21 @@
       <span class="grow"></span>
       <button class="btn text" value="cancel" formnovalidate>Annuleren</button>
       <button class="btn primary" id="rSave" value="save">Opslaan</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Wifi-dialoog -->
+<dialog id="wifiDlg" class="dlg">
+  <form method="dialog" id="wifiForm">
+    <h2 id="wifiDlgTitle">Verbinden</h2>
+    <label class="field" id="wifiSsidWrap"><span>Netwerknaam (SSID)</span><input id="wifiSsid" maxlength="32"></label>
+    <label class="field" id="wifiPwWrap"><span>Wachtwoord</span><input id="wifiPw" type="password" autocomplete="off" minlength="8" maxlength="63"></label>
+    <label class="check" id="wifiShowWrap"><input type="checkbox" id="wifiShowPw"> Wachtwoord tonen</label>
+    <p class="muted small" id="wifiWarn">Ben je nu via wifi verbonden met de gateway? Dan kan de verbinding even wegvallen. Zoek de gateway daarna terug via http://sms-gateway.local.</p>
+    <div class="dlg-actions"><span class="grow"></span>
+      <button class="btn text" value="cancel" formnovalidate>Annuleren</button>
+      <button class="btn primary" value="ok" id="wifiGo">Verbinden</button>
     </div>
   </form>
 </dialog>

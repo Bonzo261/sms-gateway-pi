@@ -13,6 +13,8 @@ install -m 0644 "$APP/system/50-sms-gateway.rules" /etc/polkit-1/rules.d/50-sms-
 install -d /etc/systemd/system.conf.d /etc/systemd/journald.conf.d
 install -m 0644 "$APP/system/watchdog.conf" /etc/systemd/system.conf.d/50-watchdog.conf
 install -m 0644 "$APP/system/journald.conf" /etc/systemd/journald.conf.d/50-sms-gateway.conf
+install -d /etc/NetworkManager/conf.d
+install -m 0644 "$APP/system/50-sms-gateway-connectivity.conf" /etc/NetworkManager/conf.d/50-sms-gateway-connectivity.conf
 install -m 0755 "$APP/system/sms-gateway-doctor" /usr/local/bin/sms-gateway-doctor
 
 chown -R root:root "$APP"

@@ -14,6 +14,9 @@ Gebouwd om samen te werken met **SBL Logistiek Portaal**
 - **Betrouwbare aflevering**: wachtrij in SQLite. Bij een fout wordt het opnieuw geprobeerd met oplopende
   wachttijd (30 s tot max. 1 uur, 20 pogingen), ook na een herstart. HTTP 4xx (behalve 408/429) wordt niet herhaald.
 - **Sms versturen** via de webinterface of via de API (`POST /api/v1/send` met API-sleutel).
+- **Wifi instellen** vanuit de webinterface: netwerken zoeken, verbinden (ook verborgen netwerken) en vergeten.
+- **4G als back-up-internet**: valt Ethernet of wifi weg, of werkt het internet daarachter niet, dan gaat het
+  verkeer automatisch via de SIM-kaart. Zo blijven sms'jes doorgestuurd worden. Zie hieronder.
 - **Heartbeat** naar Uptime Kuma, Healthchecks.io, Home Assistant, …
 - **Webinterface**: overzicht met signaal en provider, berichtenlog met afleverstatus per regel,
   regels beheren en testen, instellingen. Werkt op telefoon en desktop, licht en donker.
@@ -97,6 +100,18 @@ curl -X POST http://sms-gateway.local/api/v1/send \
 
 De API-sleutel staat onder *Instellingen*. Zet de gateway niet direct open op internet. Gebruik je eigen
 netwerk, een VPN (bv. Tailscale/WireGuard) of een reverse proxy met https.
+
+## 4G als back-up-internet
+Staat standaard aan (*Instellingen → 4G als back-up-internet*). De 4G-verbinding krijgt een lagere voorrang
+(route-metric 700) dan Ethernet (100) en wifi (600), dus normaal gaat er geen verkeer over je bundel.
+De internetcheck van NetworkManager (`/etc/NetworkManager/conf.d/50-sms-gateway-connectivity.conf`) geeft een
+verbinding zonder werkend internet een strafmetric, zodat 4G het dan ook overneemt als de kabel er nog in zit.
+Op het *Overzicht* zie je bij *Internet via* welke verbinding actief is.
+
+- Je SIM heeft een databundel nodig. Het verbruik van webhooks en heartbeat is klein (enkele MB per maand).
+- Vereist je provider een specifieke APN, vul die dan in bij de 4G-instellingen.
+- De gateway herkent beide soorten modules: als netwerkkaart (RNDIS/ECM, bv. `usb0`) of als modem in
+  NetworkManager (dan maakt de gateway een verbinding `sms-gateway-4g` aan).
 
 ## Problemen oplossen
 Voer uit en bekijk de uitvoer (of stuur die mee met je vraag):

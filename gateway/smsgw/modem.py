@@ -88,6 +88,8 @@ class ModemManagerBackend:
                 "registration": _clean(gpp.get("registration-state")),
                 "sim": _clean(g.get("sim")),
                 "unlock_required": _clean(g.get("unlock-required")),
+                # bv. ["ttyUSB0 (at)", "usb0 (net)"] -> netwerkinterface van de modem
+                "net_iface": next((p.split(" ")[0] for p in g.get("ports", []) if p.endswith("(net)")), None),
             })
             self._ensure_ready(st)
         except Exception as e:  # mmcli ontbreekt, D-Bus fout, ...
