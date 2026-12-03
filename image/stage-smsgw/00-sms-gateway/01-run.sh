@@ -5,4 +5,7 @@ cp -r files/gateway files/system "${ROOTFS_DIR}/opt/sms-gateway/"
 find "${ROOTFS_DIR}/opt/sms-gateway" -name '__pycache__' -prune -exec rm -rf {} +
 on_chroot << CHROOT
 bash /opt/sms-gateway/system/setup.sh
+# Tijdzone hier i.p.v. in de action (die accepteert alleen canonieke zonenamen)
+ln -sf /usr/share/zoneinfo/Europe/Amsterdam /etc/localtime
+echo Europe/Amsterdam > /etc/timezone
 CHROOT
