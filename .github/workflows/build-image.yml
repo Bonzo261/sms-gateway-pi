@@ -1,0 +1,52 @@
+name: Build Raspberry Pi image
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bestanden in de pi-gen stage zetten
+        run: |
+          mkdir -p image/stage-smsgw/00-sms-gateway/files
+          cp -r gateway system image/stage-smsgw/00-sms-gateway/files/
+
+      - name: Image bouwen
+        id: build
+        uses: usimd/pi-gen-action@v2
+        with:
+          image-name: sms-gateway
+          release: trixie
+          pi-gen-version: arm64
+          stage-list: stage0 stage1 stage2 ./image/stage-smsgw
+          hostname: sms-gateway
+          username: ${{ vars.PI_USERNAME || 'beheer' }}
+          password: ${{ secrets.PI_PASSWORD || 'smsgateway' }}
+          enable-ssh: 1
+          locale: nl_NL.UTF-8
+          timezone: Europe/Amsterdam
+          keyboard-keymap: us
+          keyboard-layout: English (US)
+          wpa-country: NL
+          compression: xz
+          increase-runner-disk-size: true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sms-gateway-image
+          path: ${{ steps.build.outputs.image-path }}
+          retention-days: 14
+
+      - name: Release publiceren
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.build.outputs.image-path }}

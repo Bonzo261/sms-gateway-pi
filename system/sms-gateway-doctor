@@ -1,0 +1,11 @@
+#!/bin/bash
+# Diagnose: plak de uitvoer in je supportvraag.
+echo "== Systeem =="; uname -a; grep PRETTY /etc/os-release; uptime
+echo; echo "== USB-apparaten =="; lsusb 2>/dev/null || echo "(lsusb niet geïnstalleerd: sudo apt install usbutils)"
+echo; echo "== Seriële poorten =="; ls -l /dev/ttyUSB* /dev/ttyACM* 2>/dev/null || echo "geen"
+echo; echo "== Netwerkinterfaces =="; ip -br addr
+echo; echo "== ModemManager =="; systemctl is-active ModemManager; mmcli -L
+M=$(mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
+if [ -n "$M" ]; then mmcli -m "$M"; mmcli -m "$M" --messaging-status; mmcli -m "$M" --messaging-list-sms; fi
+echo; echo "== Gateway =="; systemctl --no-pager status sms-gateway | head -12
+echo; echo "== Laatste logregels =="; journalctl -u sms-gateway -u ModemManager -n 40 --no-pager

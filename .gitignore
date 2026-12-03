@@ -1,0 +1,4 @@
+__pycache__/
+*.db
+*.db-*
+image/stage-smsgw/00-sms-gateway/files/

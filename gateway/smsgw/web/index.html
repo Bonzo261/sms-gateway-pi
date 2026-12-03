@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4355B9">
+<title>SMS Gateway</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234355B9'/%3E%3Cpath d='M8 10h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9l-5 4v-4H8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form class="login-card" id="loginForm">
+    <div class="brand-mark big"><svg viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></div>
+    <h1>SMS Gateway</h1>
+    <p class="muted" id="loginDevice">Log in om verder te gaan</p>
+    <label class="field"><span>Wachtwoord</span><input type="password" id="loginPw" autocomplete="current-password" autofocus required></label>
+    <button class="btn primary wide" type="submit">Inloggen</button>
+    <p class="error-text" id="loginErr"></p>
+  </form>
+</div>
+
+<div id="app" class="shell hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></div>
+      <div><strong>SMS Gateway</strong><small id="brandDevice">Raspberry Pi</small></div>
+    </div>
+    <nav id="nav">
+      <a href="#/" data-page="dashboard"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg><span>Overzicht</span></a>
+      <a href="#/berichten" data-page="berichten"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/></svg><span>Berichten</span></a>
+      <a href="#/versturen" data-page="versturen"><svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg><span>Versturen</span></a>
+      <a href="#/regels" data-page="regels"><svg viewBox="0 0 24 24"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg><span>Regels</span></a>
+      <a href="#/instellingen" data-page="instellingen"><svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2.4h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.66 8.88a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span>Instellingen</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="live" id="liveDot"><span class="dot"></span><span id="liveText">Verbinden…</span></div>
+      <button class="btn text small" id="logoutBtn">Uitloggen</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="banner warn hidden" id="pwBanner">
+      <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      <span>Je gebruikt nog het standaardwachtwoord. <a href="#/instellingen">Wijzig het nu</a>.</span>
+    </div>
+
+    <!-- OVERZICHT -->
+    <section data-page="dashboard" class="page">
+      <header class="page-head">
+        <div><h1>Overzicht</h1><p class="muted" id="dashSub">Status van de gateway</p></div>
+        <label class="switch-card" title="Doorsturen naar webhooks aan/uit">
+          <span>Doorsturen actief</span>
+          <input type="checkbox" id="fwdToggle"><i></i>
+        </label>
+      </header>
+      <div class="hero" id="hero">
+        <div class="hero-main">
+          <div class="signal" id="signalBars"><i></i><i></i><i></i><i></i><i></i></div>
+          <div>
+            <div class="hero-title" id="heroTitle">Modem zoeken…</div>
+            <div class="hero-sub" id="heroSub">&nbsp;</div>
+          </div>
+        </div>
+        <div class="chip" id="heroChip">–</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Ontvangen (24 u)</span><span class="stat-val" id="sIn">–</span><span class="stat-foot" id="sInTotal"></span></div>
+        <div class="stat"><span class="stat-label">Verstuurd (24 u)</span><span class="stat-val" id="sOut">–</span><span class="stat-foot" id="sOutQ"></span></div>
+        <div class="stat"><span class="stat-label">In de wachtrij</span><span class="stat-val" id="sPending">–</span><span class="stat-foot">afleveringen naar webhooks</span></div>
+        <div class="stat"><span class="stat-label">Mislukt (24 u)</span><span class="stat-val" id="sFailed">–</span><span class="stat-foot">definitief mislukte afleveringen</span></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h2>Modem</h2><button class="btn text small" id="modemRestart">Herstarten</button></div>
+          <dl class="kv" id="modemKv"></dl>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Systeem</h2></div>
+          <dl class="kv" id="sysKv"></dl>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Laatste berichten</h2><a class="btn text small" href="#/berichten">Alles bekijken</a></div>
+        <div id="recent" class="msg-list"></div>
+      </div>
+    </section>
+
+    <!-- BERICHTEN -->
+    <section data-page="berichten" class="page">
+      <header class="page-head"><div><h1>Berichten</h1><p class="muted">Ontvangen en verstuurde sms'jes</p></div></header>
+      <div class="toolbar">
+        <div class="seg" id="dirSeg">
+          <button data-dir="" class="on">Alle</button><button data-dir="in">Ontvangen</button><button data-dir="out">Verstuurd</button>
+        </div>
+        <input type="search" id="msgSearch" placeholder="Zoek op nummer of tekst…">
+      </div>
+      <div class="card flush"><div id="msgList" class="msg-list"></div></div>
+      <div class="pager"><button class="btn tonal" id="moreBtn">Meer laden</button></div>
+    </section>
+
+    <!-- VERSTUREN -->
+    <section data-page="versturen" class="page">
+      <header class="page-head"><div><h1>Versturen</h1><p class="muted">Stuur een sms vanaf de gateway</p></div></header>
+      <div class="grid2">
+        <form class="card" id="sendForm">
+          <label class="field"><span>Telefoonnummer</span><input id="sendTo" inputmode="tel" placeholder="06 12345678 of +31612345678" required></label>
+          <label class="field"><span>Bericht</span><textarea id="sendText" rows="6" maxlength="1530" placeholder="Typ je bericht…" required></textarea></label>
+          <div class="row between"><small class="muted" id="sendCount">0 tekens · 1 sms</small><button class="btn primary" type="submit"><svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>Versturen</button></div>
+        </form>
+        <div class="card">
+          <div class="card-head"><h2>Versturen via de API</h2></div>
+          <p class="muted">Je eigen software (bijvoorbeeld SBL) kan ook sms'jes versturen. De API-sleutel staat bij <a href="#/instellingen">Instellingen</a>.</p>
+          <pre class="code" id="apiExample"></pre>
+        </div>
+      </div>
+      <div class="card hidden" id="simCard">
+        <div class="card-head"><h2>Simulator: sms ontvangen</h2><span class="chip info">testmodus</span></div>
+        <form class="row wrap" id="simForm">
+          <input id="simFrom" value="+31612345678" style="flex:1;min-width:160px">
+          <input id="simText" value="Stembureau 12: alles in orde" style="flex:3;min-width:220px">
+          <button class="btn tonal" type="submit">Ontvang</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- REGELS -->
+    <section data-page="regels" class="page">
+      <header class="page-head">
+        <div><h1>Regels</h1><p class="muted">Welke sms'jes gaan naar welke webhook. Een sms gaat naar <b>elke</b> actieve regel die past.</p></div>
+        <button class="btn primary" id="addRule"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>Nieuwe regel</button>
+      </header>
+      <div id="ruleList" class="rule-list"></div>
+    </section>
+
+    <!-- INSTELLINGEN -->
+    <section data-page="instellingen" class="page">
+      <header class="page-head"><div><h1>Instellingen</h1><p class="muted">Gateway, heartbeat, beveiliging</p></div></header>
+      <div class="grid2">
+        <form class="card" id="genForm">
+          <div class="card-head"><h2>Algemeen</h2></div>
+          <label class="field"><span>Apparaatnaam</span><input id="setDevice" maxlength="60"><small>Komt mee in elke payload als <code>device</code>.</small></label>
+          <label class="field"><span>SIM-pincode</span><input id="setPin" inputmode="numeric" autocomplete="off" placeholder="Leeg als de pincode uit staat"><small>Wordt automatisch ingevuld bij het opstarten.</small></label>
+          <label class="field"><span>Berichten bewaren (dagen)</span><input id="setKeep" type="number" min="1" max="3650"></label>
+          <div class="row end"><button class="btn primary" type="submit">Opslaan</button></div>
+        </form>
+        <form class="card" id="hbForm">
+          <div class="card-head"><h2>Heartbeat</h2><label class="switch"><input type="checkbox" id="hbOn"><i></i></label></div>
+          <p class="muted small">Stuurt elke N minuten een POST om te laten weten dat de gateway leeft. Werkt met o.a. Uptime Kuma, Healthchecks.io of Home Assistant.</p>
+          <label class="field"><span>URL</span><input id="hbUrl" placeholder="https://…"></label>
+          <div class="row">
+            <label class="field" style="flex:1"><span>Interval (min)</span><input id="hbInt" type="number" min="1" max="1440"></label>
+            <label class="field" style="flex:2"><span>Header-naam (optioneel)</span><input id="hbHn" placeholder="Authorization"></label>
+          </div>
+          <label class="field"><span>Header-waarde</span><input id="hbHv" placeholder="Bearer …"></label>
+          <div class="row between"><small class="muted" id="hbLast"></small><div class="row"><button class="btn tonal" type="button" id="hbTest">Nu testen</button><button class="btn primary" type="submit">Opslaan</button></div></div>
+        </form>
+        <div class="card">
+          <div class="card-head"><h2>Verstuur-API</h2><label class="switch"><input type="checkbox" id="apiOn"><i></i></label></div>
+          <p class="muted small">Gebruik deze sleutel als <code>Authorization: Bearer …</code> voor <code>POST /api/v1/send</code>.</p>
+          <div class="secret"><input id="apiKey" readonly type="password"><button class="btn text small" id="apiShow">Toon</button><button class="btn text small" id="apiCopy">Kopieer</button></div>
+          <div class="row end"><button class="btn tonal danger" id="apiRegen">Nieuwe sleutel</button></div>
+        </div>
+        <form class="card" id="pwForm">
+          <div class="card-head"><h2>Wachtwoord</h2></div>
+          <label class="field"><span>Huidig wachtwoord</span><input type="password" id="pwCur" autocomplete="current-password" required></label>
+          <label class="field"><span>Nieuw wachtwoord</span><input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
+          <div class="row end"><button class="btn primary" type="submit">Wijzigen</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Regel-dialoog -->
+<dialog id="ruleDlg" class="dlg">
+  <form method="dialog" id="ruleForm">
+    <h2 id="ruleDlgTitle">Nieuwe regel</h2>
+    <label class="field"><span>Naam</span><input id="rName" placeholder="Bijv. SBL" required></label>
+    <label class="field"><span>Wanneer doorsturen</span>
+      <select id="rType"><option value="ALL">Alle sms</option><option value="SENDER">Van bepaald nummer / afzender</option><option value="KEYWORD">Bevat bepaald woord</option></select>
+    </label>
+    <label class="field" id="rValueWrap"><span id="rValueLabel">Waarden</span><input id="rValue"><small id="rValueHelp">Meerdere waarden scheiden met een komma.</small></label>
+    <label class="field"><span>Webhook-URL</span><input id="rUrl" placeholder="https://jouw-server/api/v1/berichten" required></label>
+    <div class="row">
+      <label class="field" style="flex:1"><span>Header-naam</span><input id="rHn" placeholder="Authorization"></label>
+      <label class="field" style="flex:2"><span>Header-waarde</span><input id="rHv" placeholder="Bearer …"></label>
+    </div>
+    <label class="field"><span>JSON-sjabloon (optioneel)</span><textarea id="rTpl" rows="3" class="mono" placeholder='Leeg = standaard-payload. Bijv. {"tekst": "{{message}}"}'></textarea>
+      <small class="tpl-help"><span id="phList"></span> · <a href="#" id="tplSbl">Voorbeeld: SBL</a> · <a href="#" id="tplFull">Voorbeeld: alle velden</a></small>
+      <small class="error-text" id="tplErr"></small>
+    </label>
+    <label class="check"><input type="checkbox" id="rOn" checked> Regel actief</label>
+    <div class="dlg-actions">
+      <button class="btn text danger hidden" type="button" id="rDelete">Verwijderen</button>
+      <span class="grow"></span>
+      <button class="btn text" value="cancel" formnovalidate>Annuleren</button>
+      <button class="btn primary" id="rSave" value="save">Opslaan</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Bericht-dialoog -->
+<dialog id="msgDlg" class="dlg">
+  <div id="msgDlgBody"></div>
+  <div class="dlg-actions">
+    <button class="btn text danger" id="mDelete">Verwijderen</button>
+    <span class="grow"></span>
+    <button class="btn tonal" id="mRetry">Opnieuw</button>
+    <button class="btn primary" id="mClose">Sluiten</button>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts"></div>
+<script src="/app.js"></script>
+</body>
+</html>

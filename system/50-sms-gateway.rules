@@ -1,0 +1,9 @@
+// Laat de gateway-gebruiker de modem bedienen en ModemManager herstarten.
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "smsgw") return polkit.Result.NOT_HANDLED;
+    if (action.id.indexOf("org.freedesktop.ModemManager1.") === 0) return polkit.Result.YES;
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") === "ModemManager.service" &&
+        ["restart", "start", "stop"].indexOf(action.lookup("verb")) >= 0) return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});
