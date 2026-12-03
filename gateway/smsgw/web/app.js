@@ -96,6 +96,56 @@ async function saveLte(msg) {
 $("#lteOn").onchange = () => saveLte($("#lteOn").checked ? "4G-back-up staat aan" : "4G-back-up staat uit");
 $("#lteForm").onsubmit = e => { e.preventDefault(); saveLte("4G-instellingen opgeslagen"); };
 
+// ---------------------------------------------------------------- software-update
+const short = sha => sha ? sha.slice(0, 7) : "onbekend";
+const fmtDate = iso => new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+let updTimer = null, updWasDown = false;
+function updText(u) {
+  const ver = `Geïnstalleerd: versie ${esc(status?.version || "")} <code>${short(u.current)}</code>`;
+  if (u.state === "queued" || u.state === "running") return `<span>⏳ ${esc(u.message || "Bezig…")}<br><small>${ver}</small></span>`;
+  if (u.state === "failed") return `<span>⚠ ${esc(u.message)}<br><small>${ver}</small></span>`;
+  if (u.state === "done" && Date.now() - u.at < 3600e3) return `<span>✓ ${esc(u.message)}<br><small>${ver}</small></span>`;
+  return `<span>${ver}</span>`;
+}
+async function loadUpdate() {
+  try { const u = await api("/api/update"); $("#updNow").innerHTML = updText(u); if (u.state === "queued" || u.state === "running") followUpdate(); }
+  catch (e) { $("#updNow").textContent = e.message; }
+}
+$("#updCheck").onclick = async () => {
+  const b = $("#updCheck"); b.disabled = true; b.textContent = "Controleren…";
+  try {
+    const r = await api("/api/update/check", { method: "POST" });
+    $("#updGo").classList.toggle("hidden", !r.update_available);
+    $("#updChanges").innerHTML = !r.update_available
+      ? `<p class="small" style="margin:12px 0 0">✓ Je hebt de nieuwste versie (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)}).</p>`
+      : `<p class="small" style="margin:12px 0 0"><strong>Nieuwe versie beschikbaar</strong> (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)})${r.ahead_by ? ` · ${r.ahead_by} wijziging(en)` : ""}:</p>
+         <ul class="upd-list">${r.changes.map(c => `<li><code>${short(c.sha)}</code><span>${esc(c.message)}</span><small>${fmtDate(c.date)}</small></li>`).join("")}</ul>`;
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Controleren op updates"; }
+};
+$("#updGo").onclick = async () => {
+  if (!confirm("Nu bijwerken? De gateway is ongeveer een minuut niet bereikbaar. Sms'jes die in die tijd binnenkomen worden daarna alsnog doorgestuurd.")) return;
+  try { await api("/api/update/start", { method: "POST" }); $("#updGo").classList.add("hidden"); $("#updChanges").innerHTML = ""; followUpdate(); }
+  catch (e) { fail(e); }
+};
+function followUpdate() {
+  clearTimeout(updTimer);
+  updTimer = setTimeout(async () => {
+    let u;
+    try { u = await api("/api/update"); }
+    catch (e) { updWasDown = true; $("#updNow").innerHTML = "<span>⏳ Gateway herstart…</span>"; return followUpdate(); }
+    $("#updNow").innerHTML = updText(u);
+    if (u.state === "queued" || u.state === "running") return followUpdate();
+    if (u.state === "done") { toast(u.message); if (updWasDown || u.current !== status?.commit) setTimeout(() => location.reload(), 1500); }
+    if (u.state === "failed") fail(new Error(u.message));
+    updWasDown = false;
+  }, 3000);
+}
+$("#updLogBtn").onclick = async () => {
+  const pre = $("#updLog");
+  if (!pre.classList.contains("hidden")) return pre.classList.add("hidden");
+  try { const r = await api("/api/update/log"); pre.textContent = r.log || "Nog geen update uitgevoerd."; pre.classList.remove("hidden"); } catch (e) { fail(e); }
+};
+
 // ---------------------------------------------------------------- wifi
 const wbars = sig => `<span class="wbars" title="${sig}%">${[1, 2, 3, 4].map(i => `<i class="${sig >= i * 22 ? "on" : ""}"></i>`).join("")}</span>`;
 const LOCK = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;opacity:.6"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z"/></svg>';
@@ -464,7 +514,7 @@ async function loadSettings() {
   $("#hbOn").checked = s.heartbeat_enabled; $("#hbUrl").value = s.heartbeat_url; $("#hbInt").value = s.heartbeat_interval;
   $("#hbHn").value = s.heartbeat_header_name; $("#hbHv").value = s.heartbeat_header_value;
   $("#apiOn").checked = s.send_api_enabled; $("#apiKey").value = s.api_key; $("#apiKey").type = "password"; $("#apiShow").textContent = "Toon";
-  loadWifi();
+  loadWifi(); loadUpdate();
   $("#lteOn").checked = s.lte_backup; $("#lteApn").value = s.lte_apn || "";
   renderLte();
   const hb = status?.heartbeat;
@@ -523,6 +573,56 @@ async function saveLte(msg) {
 }
 $("#lteOn").onchange = () => saveLte($("#lteOn").checked ? "4G-back-up staat aan" : "4G-back-up staat uit");
 $("#lteForm").onsubmit = e => { e.preventDefault(); saveLte("4G-instellingen opgeslagen"); };
+
+// ---------------------------------------------------------------- software-update
+const short = sha => sha ? sha.slice(0, 7) : "onbekend";
+const fmtDate = iso => new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
+let updTimer = null, updWasDown = false;
+function updText(u) {
+  const ver = `Geïnstalleerd: versie ${esc(status?.version || "")} <code>${short(u.current)}</code>`;
+  if (u.state === "queued" || u.state === "running") return `<span>⏳ ${esc(u.message || "Bezig…")}<br><small>${ver}</small></span>`;
+  if (u.state === "failed") return `<span>⚠ ${esc(u.message)}<br><small>${ver}</small></span>`;
+  if (u.state === "done" && Date.now() - u.at < 3600e3) return `<span>✓ ${esc(u.message)}<br><small>${ver}</small></span>`;
+  return `<span>${ver}</span>`;
+}
+async function loadUpdate() {
+  try { const u = await api("/api/update"); $("#updNow").innerHTML = updText(u); if (u.state === "queued" || u.state === "running") followUpdate(); }
+  catch (e) { $("#updNow").textContent = e.message; }
+}
+$("#updCheck").onclick = async () => {
+  const b = $("#updCheck"); b.disabled = true; b.textContent = "Controleren…";
+  try {
+    const r = await api("/api/update/check", { method: "POST" });
+    $("#updGo").classList.toggle("hidden", !r.update_available);
+    $("#updChanges").innerHTML = !r.update_available
+      ? `<p class="small" style="margin:12px 0 0">✓ Je hebt de nieuwste versie (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)}).</p>`
+      : `<p class="small" style="margin:12px 0 0"><strong>Nieuwe versie beschikbaar</strong> (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)})${r.ahead_by ? ` · ${r.ahead_by} wijziging(en)` : ""}:</p>
+         <ul class="upd-list">${r.changes.map(c => `<li><code>${short(c.sha)}</code><span>${esc(c.message)}</span><small>${fmtDate(c.date)}</small></li>`).join("")}</ul>`;
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Controleren op updates"; }
+};
+$("#updGo").onclick = async () => {
+  if (!confirm("Nu bijwerken? De gateway is ongeveer een minuut niet bereikbaar. Sms'jes die in die tijd binnenkomen worden daarna alsnog doorgestuurd.")) return;
+  try { await api("/api/update/start", { method: "POST" }); $("#updGo").classList.add("hidden"); $("#updChanges").innerHTML = ""; followUpdate(); }
+  catch (e) { fail(e); }
+};
+function followUpdate() {
+  clearTimeout(updTimer);
+  updTimer = setTimeout(async () => {
+    let u;
+    try { u = await api("/api/update"); }
+    catch (e) { updWasDown = true; $("#updNow").innerHTML = "<span>⏳ Gateway herstart…</span>"; return followUpdate(); }
+    $("#updNow").innerHTML = updText(u);
+    if (u.state === "queued" || u.state === "running") return followUpdate();
+    if (u.state === "done") { toast(u.message); if (updWasDown || u.current !== status?.commit) setTimeout(() => location.reload(), 1500); }
+    if (u.state === "failed") fail(new Error(u.message));
+    updWasDown = false;
+  }, 3000);
+}
+$("#updLogBtn").onclick = async () => {
+  const pre = $("#updLog");
+  if (!pre.classList.contains("hidden")) return pre.classList.add("hidden");
+  try { const r = await api("/api/update/log"); pre.textContent = r.log || "Nog geen update uitgevoerd."; pre.classList.remove("hidden"); } catch (e) { fail(e); }
+};
 
 // ---------------------------------------------------------------- wifi
 const wbars = sig => `<span class="wbars" title="${sig}%">${[1, 2, 3, 4].map(i => `<i class="${sig >= i * 22 ? "on" : ""}"></i>`).join("")}</span>`;

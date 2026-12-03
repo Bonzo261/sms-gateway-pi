@@ -1,4 +1,4 @@
-// Laat de gateway-gebruiker de modem en de wifi bedienen en ModemManager herstarten.
+// Laat de gateway-gebruiker de modem en de wifi bedienen, ModemManager herstarten en updates starten.
 polkit.addRule(function (action, subject) {
     if (subject.user !== "smsgw") return polkit.Result.NOT_HANDLED;
     if (action.id.indexOf("org.freedesktop.ModemManager1.") === 0) return polkit.Result.YES;
@@ -7,5 +7,9 @@ polkit.addRule(function (action, subject) {
     if (action.id === "org.freedesktop.systemd1.manage-units" &&
         action.lookup("unit") === "ModemManager.service" &&
         ["restart", "start", "stop"].indexOf(action.lookup("verb")) >= 0) return polkit.Result.YES;
+    // Update-knop in de webinterface: alleen de update-service starten
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") === "sms-gateway-update.service" &&
+        action.lookup("verb") === "start") return polkit.Result.YES;
     return polkit.Result.NOT_HANDLED;
 });

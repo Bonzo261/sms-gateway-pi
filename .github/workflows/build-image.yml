@@ -18,6 +18,7 @@ jobs:
         run: |
           mkdir -p image/stage-smsgw/00-sms-gateway/files
           cp -r gateway system image/stage-smsgw/00-sms-gateway/files/
+          echo "$GITHUB_SHA" > image/stage-smsgw/00-sms-gateway/files/VERSION
 
       - name: Image bouwen
         id: build

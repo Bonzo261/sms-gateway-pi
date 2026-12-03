@@ -13,7 +13,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import core, wifi
+from . import core, update, wifi
 
 log = logging.getLogger("web")
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
@@ -397,6 +397,21 @@ def make_handler(app: App):
                         wifi.set_radio(bool(self.body().get("on")))
                         return self.json({"ok": True})
                 except wifi.WifiError as e:
+                    raise ApiError(400, str(e))
+
+            # software-update
+            if path.startswith("/api/update"):
+                try:
+                    if path == "/api/update" and method == "GET":
+                        return self.json({"ok": True, **update.status()})
+                    if path == "/api/update/check" and method == "POST":
+                        return self.json({"ok": True, **update.check()})
+                    if path == "/api/update/start" and method == "POST":
+                        update.start()
+                        return self.json({"ok": True})
+                    if path == "/api/update/log" and method == "GET":
+                        return self.json({"ok": True, "log": update.log_tail()})
+                except update.UpdateError as e:
                     raise ApiError(400, str(e))
 
             if path == "/api/simulate" and method == "POST":

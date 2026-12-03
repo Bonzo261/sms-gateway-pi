@@ -235,6 +235,11 @@ nav a.on svg { color: var(--oranje); }
 .wbars i:nth-child(1) { height: 25%; } .wbars i:nth-child(2) { height: 50%; } .wbars i:nth-child(3) { height: 75%; } .wbars i:nth-child(4) { height: 100%; }
 .wbars i.on { background: var(--primary); }
 
+.upd-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
+.upd-list li { display: flex; gap: 10px; font-size: 14px; }
+.upd-list code { flex: none; align-self: flex-start; }
+.upd-list small { color: var(--muted); margin-left: auto; flex: none; }
+
 /* dialoog */
 .dlg { border: 0; border-top: 4px solid var(--oranje); border-radius: var(--radius); padding: 26px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .dlg::backdrop { background: #071a3b99; backdrop-filter: blur(2px); }

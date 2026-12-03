@@ -183,6 +183,17 @@
           <div class="secret"><input id="apiKey" readonly type="password"><button class="btn text small" id="apiShow">Toon</button><button class="btn text small" id="apiCopy">Kopieer</button></div>
           <div class="row end"><button class="btn tonal danger" id="apiRegen">Nieuwe sleutel</button></div>
         </div>
+        <div class="card" id="updCard">
+          <div class="card-head"><h2>Software-update</h2></div>
+          <div class="wifi-now muted" id="updNow">Laden…</div>
+          <div id="updChanges"></div>
+          <div class="row between" style="margin-top:12px">
+            <button class="btn text small" type="button" id="updLogBtn">Update-log</button>
+            <div class="row"><button class="btn tonal" type="button" id="updCheck">Controleren op updates</button>
+            <button class="btn accent hidden" type="button" id="updGo">Nu bijwerken</button></div>
+          </div>
+          <pre class="code hidden" id="updLog"></pre>
+        </div>
         <form class="card" id="pwForm">
           <div class="card-head"><h2>Wachtwoord</h2></div>
           <label class="field"><span>Huidig wachtwoord</span><input type="password" id="pwCur" autocomplete="current-password" required></label>

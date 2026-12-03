@@ -8,6 +8,7 @@ id smsgw >/dev/null 2>&1 || useradd --system --home-dir /var/lib/sms-gateway --s
 usermod -aG dialout smsgw || true
 
 install -m 0644 "$APP/system/sms-gateway.service" /etc/systemd/system/sms-gateway.service
+install -m 0644 "$APP/system/sms-gateway-update.service" /etc/systemd/system/sms-gateway-update.service
 install -d -m 0755 /etc/polkit-1/rules.d
 install -m 0644 "$APP/system/50-sms-gateway.rules" /etc/polkit-1/rules.d/50-sms-gateway.rules
 install -d /etc/systemd/system.conf.d /etc/systemd/journald.conf.d

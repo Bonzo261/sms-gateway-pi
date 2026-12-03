@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import lte
+from . import lte, update
 from .db import DB, now_ms
 
 log = logging.getLogger("gateway")
@@ -407,6 +407,7 @@ class Gateway:
     def status(self):
         return {
             "version": VERSION,
+            "commit": update.current(),
             "device_name": self.setting("device_name"),
             "hostname": socket.gethostname(),
             "forwarding_enabled": bool(self.setting("forwarding_enabled")),

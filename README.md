@@ -57,6 +57,20 @@ AT-commando's, de SIM en het samenvoegen van lange sms'jes.
 4. Controleer onder *Overzicht* of de modem, de provider en het signaal zichtbaar zijn.
 5. Maak een regel aan en tik op ▶ om een testbericht naar de webhook te sturen.
 
+## Bijwerken
+In de webinterface: *Instellingen → Software-update → Controleren op updates → Nu bijwerken*.
+De gateway haalt de nieuwste versie van `main` op GitHub, installeert die en controleert of hij daarna goed
+opstart. Lukt dat niet, dan wordt automatisch de vorige versie teruggezet. Je instellingen, regels en berichten
+blijven bewaard. Het logboek van de laatste update staat onder *Update-log*.
+
+Via SSH kan het ook: `sudo systemctl start sms-gateway-update` (logboek: `/var/lib/sms-gateway/update.log`).
+
+**Eenmalig** voor installaties van vóór deze functie (de knop bestaat daar nog niet):
+```bash
+git clone https://github.com/Bonzo261/sms-gateway-pi.git   # of: cd sms-gateway-pi && git pull
+cd sms-gateway-pi && sudo ./install.sh
+```
+
 ## Koppelen met SBL Logistiek Portaal
 Maak een regel aan met:
 

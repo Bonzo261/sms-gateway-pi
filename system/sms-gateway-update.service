@@ -1,0 +1,9 @@
+[Unit]
+Description=SMS Gateway bijwerken
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sms-gateway/system/update.sh
+TimeoutStartSec=20min
