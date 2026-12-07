@@ -177,6 +177,13 @@
           <label class="field"><span>Header-waarde</span><input id="hbHv" placeholder="Bearer …"></label>
           <div class="row between"><small class="muted" id="hbLast"></small><div class="row"><button class="btn tonal" type="button" id="hbTest">Nu testen</button><button class="btn primary" type="submit">Opslaan</button></div></div>
         </form>
+        <form class="card" id="portalForm">
+          <div class="card-head"><h2>Sms versturen via een portaal</h2><label class="switch"><input type="checkbox" id="portalOn"><i></i></label></div>
+          <p class="muted small">Optioneel, standaard uit. De gateway vraagt elke paar seconden aan het portaal (bijvoorbeeld SBL Logistiek Portaal) of er een sms verstuurd moet worden, verstuurt die en meldt het resultaat terug. Vul de URL en de sleutel in zoals het portaal ze toont.</p>
+          <label class="field"><span>URL van het portaal</span><input id="portalUrl" placeholder="https://…/api/v1/gateway/uitgaand"></label>
+          <label class="field"><span>Sleutel</span><input id="portalKey" type="password" autocomplete="off"></label>
+          <div class="row between"><small class="muted" id="portalLast"></small><button class="btn primary" type="submit">Opslaan</button></div>
+        </form>
         <div class="card">
           <div class="card-head"><h2>Verstuur-API</h2><label class="switch"><input type="checkbox" id="apiOn"><i></i></label></div>
           <p class="muted small">Gebruik deze sleutel als <code>Authorization: Bearer …</code> voor <code>POST /api/v1/send</code>.</p>

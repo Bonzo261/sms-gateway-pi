@@ -514,6 +514,9 @@ async function loadSettings() {
   $("#hbOn").checked = s.heartbeat_enabled; $("#hbUrl").value = s.heartbeat_url; $("#hbInt").value = s.heartbeat_interval;
   $("#hbHn").value = s.heartbeat_header_name; $("#hbHv").value = s.heartbeat_header_value;
   $("#apiOn").checked = s.send_api_enabled; $("#apiKey").value = s.api_key; $("#apiKey").type = "password"; $("#apiShow").textContent = "Toon";
+  $("#portalOn").checked = s.portal_enabled; $("#portalUrl").value = s.portal_url; $("#portalKey").value = s.portal_key;
+  const pt = status?.portal;
+  $("#portalLast").textContent = pt?.at ? `Laatste controle: ${fmtTime(pt.at)} – ${pt.ok ? "gelukt" : "mislukt (" + pt.info + ")"}` : "";
   loadWifi(); loadUpdate();
   $("#lteOn").checked = s.lte_backup; $("#lteApn").value = s.lte_apn || "";
   renderLte();
@@ -537,6 +540,9 @@ $("#hbTest").onclick = async () => {
   if (!(await saveSettings(hbBody(), "Opgeslagen, heartbeat wordt getest…"))) return;
   try { const r = await api("/api/heartbeat/test", { method: "POST" }); toast(`Heartbeat: ${r.ok ? "✓" : "✗"} ${r.info}`, !r.ok); loadSettings(); } catch (e) { fail(e); }
 };
+const portalBody = () => ({ portal_enabled: $("#portalOn").checked, portal_url: $("#portalUrl").value, portal_key: $("#portalKey").value });
+$("#portalForm").onsubmit = e => { e.preventDefault(); saveSettings(portalBody(), "Portaal opgeslagen"); };
+$("#portalOn").onchange = () => saveSettings(portalBody(), $("#portalOn").checked ? "Sms via portaal staat aan" : "Sms via portaal staat uit");
 $("#apiOn").onchange = () => saveSettings({ send_api_enabled: $("#apiOn").checked }, $("#apiOn").checked ? "Verstuur-API staat aan" : "Verstuur-API staat uit");
 $("#apiShow").onclick = () => { const i = $("#apiKey"); i.type = i.type === "password" ? "text" : "password"; $("#apiShow").textContent = i.type === "password" ? "Toon" : "Verberg"; };
 $("#apiCopy").onclick = async () => {

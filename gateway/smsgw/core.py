@@ -16,7 +16,7 @@ from .db import DB, now_ms
 
 log = logging.getLogger("gateway")
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MAX_ATTEMPTS = 20
 RULE_TYPES = {"ALL": "Alle sms", "SENDER": "Van bepaald nummer / afzender", "KEYWORD": "Bevat bepaald woord"}
 PLACEHOLDERS = ["message", "from", "timestamp", "received_at", "sim_slot", "subscription_id", "rule", "device", "test"]
@@ -175,6 +175,9 @@ class Gateway:
         "send_api_enabled": True,
         "lte_backup": True,
         "lte_apn": "",
+        "portal_enabled": False,       # sms'jes versturen die een portaal in de wachtrij zet (bijv. SBL Logistiek Portaal)
+        "portal_url": "",
+        "portal_key": "",
     }
 
     def __init__(self, db: DB, backend):
@@ -191,6 +194,7 @@ class Gateway:
         self.wake_network = threading.Event()
         self.stop = threading.Event()
         self.wake_sender = threading.Event()
+        self.portal = {"at": 0, "ok": None, "info": ""}
         for k, v in self.DEFAULTS.items():
             if self.db.get(k) is None:
                 self.db.set(k, v)
@@ -247,7 +251,7 @@ class Gateway:
 
     # ---- lussen ----
     def start(self):
-        for target in (self._modem_loop, self._delivery_loop, self._heartbeat_loop, self._sender_loop,
+        for target in (self._portal_loop, self._modem_loop, self._delivery_loop, self._heartbeat_loop, self._sender_loop,
                        self._housekeeping_loop, self._network_loop):
             threading.Thread(target=target, daemon=True, name=target.__name__).start()
 
@@ -306,6 +310,53 @@ class Gateway:
             except Exception as e:
                 self.db.set_message_status(msg["id"], "failed", str(e)[:300])
                 log.warning("Versturen naar %s mislukt: %s", msg["number"], e)
+
+    # ---- sms'jes uit de wachtrij van een portaal ----
+    def _portal_request(self, url, key, payload=None, timeout=15):
+        req = urllib.request.Request(url, method="POST" if payload is not None else "GET",
+                                     data=None if payload is None else json.dumps(payload).encode("utf-8"))
+        req.add_header("Authorization", "Bearer " + key)
+        req.add_header("User-Agent", f"SMS-Gateway-Pi/{VERSION}")
+        if payload is not None:
+            req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(200_000).decode("utf-8") or "{}")
+
+    def portal_poll(self, pending):
+        """Meldt afgeronde sms'jes terug aan het portaal en haalt nieuwe op. `pending` = {lokaal id: portaal id}."""
+        url, key = self.setting("portal_url").rstrip("/"), self.setting("portal_key")
+        for lid, pid in list(pending.items()):
+            m = self.db.message(lid)
+            if m is None or m["status"] in ("sent", "failed"):
+                st = "verstuurd" if m is not None and m["status"] == "sent" else "mislukt"
+                self._portal_request(f"{url}/{pid}", key, {"status": st})
+                del pending[lid]
+        for b in self._portal_request(url, key).get("berichten", []):
+            if b["id"] in pending.values():
+                continue
+            try:
+                pending[self.queue_outgoing(str(b["aan"]), str(b["tekst"]), source="portaal")] = b["id"]
+            except ValueError:
+                self._portal_request(f"{url}/{b['id']}", key, {"status": "mislukt"})
+
+    def _portal_loop(self):
+        pending = {}
+        try:  # na een herstart niet opnieuw versturen wat al in de wachtrij stond
+            pending = {int(k): v for k, v in json.loads(self.db.get("portal_pending") or "{}").items()}
+        except Exception:
+            pass
+        while not self.stop.is_set():
+            if self.setting("portal_enabled") and self.setting("portal_url") and self.setting("portal_key"):
+                try:
+                    before = dict(pending)
+                    self.portal_poll(pending)
+                    self.portal = {"at": now_ms(), "ok": True, "info": ""}
+                    if pending != before:
+                        self.db.set("portal_pending", json.dumps(pending))
+                except Exception as e:
+                    self.portal = {"at": now_ms(), "ok": False, "info": f"{type(e).__name__}: {e}"[:200]}
+                    log.debug("Portaal-wachtrij: %s", e)
+            self.stop.wait(5)
 
     def _delivery_loop(self):
         while not self.stop.is_set():
@@ -415,6 +466,7 @@ class Gateway:
             "stats": self.db.stats(),
             "active_rules": sum(1 for r in self.db.rules() if r["enabled"]),
             "network": self.network_status(),
+            "portal": {**self.portal, "enabled": bool(self.setting("portal_enabled"))},
             "heartbeat": {**self.last_heartbeat, "enabled": bool(self.setting("heartbeat_enabled")),
                           "interval": self.setting("heartbeat_interval")},
             "system": {"cpu_temp": cpu_temp(), "uptime_s": uptime_s(), "memory": mem_info(),

@@ -348,6 +348,8 @@ def make_handler(app: App):
                             raise ApiError(400, "Bewaartermijn moet tussen 1 en 3650 dagen liggen")
                     else:
                         v = str(v).strip()
+                    if k == "portal_url" and v and not re.match(r"^https?://", v):
+                        raise ApiError(400, "Portaal-URL moet met http:// of https:// beginnen")
                     if k == "heartbeat_url" and v and not re.match(r"^https?://", v):
                         raise ApiError(400, "Heartbeat-URL moet met http:// of https:// beginnen")
                     db.set(k, v)

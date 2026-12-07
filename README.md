@@ -83,6 +83,15 @@ Maak een regel aan met:
 | Header-waarde | `Bearer <jouw API-sleutel>` |
 | JSON-sjabloon | `{"tekst": "{{message}}"}` (link *Voorbeeld: SBL*) |
 
+## Sms versturen via een portaal (optioneel)
+Een portaal zoals SBL Logistiek Portaal kan sms'jes laten versturen zonder dat het zelf naar de gateway hoeft te bellen. De gateway vraagt elke paar seconden of er iets in de wachtrij staat, verstuurt het en meldt het resultaat terug. Zo werkt het ook als de gateway achter wifi of 4G staat zonder vast adres.
+
+1. Zet in het portaal *Sms versturen* aan (Beheer, Koppelingen). Daar staan een URL en een sleutel.
+2. Open in de gateway *Instellingen → Sms versturen via een portaal*, vul die twee gegevens in en zet de schakelaar aan.
+3. Onder het kopje staat wanneer de gateway het portaal voor het laatst heeft gecontroleerd.
+
+Standaard staat dit uit. De berichten verschijnen ook in het berichtenlog van de gateway en worden na de bewaartermijn (Instellingen) verwijderd.
+
 ## Payloads
 Standaard (zonder sjabloon), gelijk aan de Android-app:
 ```json
