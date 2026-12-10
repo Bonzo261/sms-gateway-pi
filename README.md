@@ -40,6 +40,22 @@ AT-commando's, de SIM en het samenvoegen van lange sms'jes.
 4. Flash het `.img.xz`-bestand met **Raspberry Pi Imager** (*Use custom*). Wifi kun je in Imager instellen;
    met de Ethernet-poort van het Mcuzone-bordje is dat niet nodig.
 
+### Route A+: via Raspberry Pi Imager, met wifi, SSH en Raspberry Pi Connect vooraf ingesteld
+Bij een los image-bestand (*Use custom*) biedt Raspberry Pi Imager geen instellingen aan. Daarom publiceert elke
+release ook een **Imager-lijst** (`os_list.json`). Laad je die in Imager, dan kun je zoals bij Raspberry Pi OS
+vooraf de hostnaam, gebruiker, wifi, SSH en **Raspberry Pi Connect** instellen.
+
+1. Open Raspberry Pi Imager (versie 2.0 of nieuwer) → **App Options** → **Content Repository** → **Edit**.
+2. Kies **Use custom URL** en vul in:
+   `https://github.com/Bonzo261/sms-gateway-pi/releases/latest/download/os_list.json`
+3. Klik op **Apply & Restart**, kies je Raspberry Pi en daarna **SMS Gateway**.
+4. Vul bij de instellingen je wifi, gebruiker en eventueel Raspberry Pi Connect in en schrijf de kaart.
+
+Via de opdrachtregel kan het ook: `rpi-imager --repo https://github.com/Bonzo261/sms-gateway-pi/releases/latest/download/os_list.json`.
+Terug naar de gewone lijst: in hetzelfde menu weer de standaardrepository kiezen.
+
+De lijst ontstaat alleen bij een release (een tag zoals `v1.1.0`), niet bij een handmatig gestarte build.
+
 ### Route B: op een gewone Raspberry Pi OS Lite
 1. Flash **Raspberry Pi OS Lite (64-bit)** met Raspberry Pi Imager. Stel daar de hostnaam (`sms-gateway`),
    gebruiker, SSH en eventueel wifi in.

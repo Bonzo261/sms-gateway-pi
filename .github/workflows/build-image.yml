@@ -45,8 +45,21 @@ jobs:
           path: ${{ steps.build.outputs.image-path }}
           retention-days: 14
 
+      - name: Imager-lijst maken (os_list.json)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          IMG="${{ steps.build.outputs.image-path }}"
+          NAME=sms-gateway-${GITHUB_REF_NAME}.img.xz
+          sudo cp "$IMG" "$NAME" && sudo chown "$USER" "$NAME"
+          python3 scripts/make_os_list.py "$NAME" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$NAME" \
+            "${GITHUB_REF_NAME#v}" os_list.json
+          echo "IMG_NAME=$NAME" >> "$GITHUB_ENV"
+
       - name: Release publiceren
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.build.outputs.image-path }}
+          files: |
+            ${{ env.IMG_NAME }}
+            os_list.json
