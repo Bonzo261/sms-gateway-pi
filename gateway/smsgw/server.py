@@ -392,12 +392,18 @@ def make_handler(app: App):
                         b = self.body()
                         st = wifi.connect(str(b.get("ssid", "")), str(b.get("password", "")), bool(b.get("hidden")))
                         return self.json({"ok": True, **st})
+                    lte_ifaces = tuple(x for x in (gw.modem_status.get("net_iface"),
+                                                   (gw.network.get("lte_iface") if gw.network else None)) if x)
                     if path == "/api/wifi/forget" and method == "POST":
-                        wifi.forget(str(self.body().get("name", "")))
+                        b = self.body()
+                        wifi.forget(str(b.get("name", "")), self.client_address[0], bool(b.get("confirm")), lte_ifaces)
                         return self.json({"ok": True})
                     if path == "/api/wifi/radio" and method == "POST":
-                        wifi.set_radio(bool(self.body().get("on")))
+                        b = self.body()
+                        wifi.set_radio(bool(b.get("on")), self.client_address[0], bool(b.get("confirm")), lte_ifaces)
                         return self.json({"ok": True})
+                except wifi.NeedsConfirm as e:
+                    return self.json({"ok": False, "needs_confirm": True, "error": str(e)}, 409)
                 except wifi.WifiError as e:
                     raise ApiError(400, str(e))
 

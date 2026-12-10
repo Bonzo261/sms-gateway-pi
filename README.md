@@ -17,6 +17,8 @@ Gebouwd om samen te werken met **SBL Logistiek Portaal**
   wachttijd (30 s tot max. 1 uur, 20 pogingen), ook na een herstart. HTTP 4xx (behalve 408/429) wordt niet herhaald.
 - **Sms versturen** via de webinterface of via de API (`POST /api/v1/send` met API-sleutel).
 - **Wifi instellen** vanuit de webinterface: netwerken zoeken, verbinden (ook verborgen netwerken) en vergeten.
+  Wifi uitzetten of het actieve netwerk vergeten terwijl je via wifi verbonden bent (of zonder netwerkkabel)
+  vraagt eerst om bevestiging. Staat de wifi 5 minuten uit zonder netwerkkabel, dan zet de gateway hem vanzelf weer aan.
 - **4G als back-up-internet**: valt Ethernet of wifi weg, of werkt het internet daarachter niet, dan gaat het
   verkeer automatisch via de SIM-kaart. Zo blijven sms'jes doorgestuurd worden. Zie hieronder.
 - **Heartbeat** naar Uptime Kuma, Healthchecks.io, Home Assistant, …

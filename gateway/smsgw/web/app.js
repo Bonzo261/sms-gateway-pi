@@ -22,7 +22,7 @@ async function api(path, opts = {}) {
   try { res = await fetch(path, o); data = await res.json(); }
   catch (e) { throw new Error("Geen verbinding met de gateway"); }
   if (res.status === 401 && !path.startsWith("/api/login")) { showLogin(); throw new Error("Niet ingelogd"); }
-  if (!res.ok && data.ok !== true) throw new Error(data.error || `Fout ${res.status}`);
+  if (!res.ok && data.ok !== true) { const err = new Error(data.error || `Fout ${res.status}`); err.data = data; throw err; }
   return data;
 }
 function toast(msg, err = false) {
@@ -77,141 +77,7 @@ $("#loginForm").addEventListener("submit", async e => {
   try {
     await api("/api/login", { method: "POST", body: { password: $("#loginPw").value } });
     $("#loginPw").value = "";
-    // ---------------------------------------------------------------- 4G-back-up
-function renderLte() {
-  const n = status?.network || {}, l = n.lte || {};
-  let html;
-  if (!l.enabled) html = "Uit: de SIM-kaart wordt alleen voor sms gebruikt";
-  else if (!l.found) html = l.error ? `⚠ ${esc(l.error)}` : "Wachten op de 4G-module…";
-  else {
-    const used = fmtBytes(n.lte_bytes);
-    html = `<span>${n.lte_connected ? "✓ Klaar als back-up" : "Niet verbonden"}${n.via === "4G" ? " · <strong>nu in gebruik</strong>" : ""}` +
-      `<br><small>${esc(l.device || "")}${used ? " · verbruik sinds opstarten: " + used : ""}${l.error ? " · ⚠ " + esc(l.error) : ""}</small></span>`;
-  }
-  $("#lteNow").innerHTML = html;
-}
-async function saveLte(msg) {
-  if (await saveSettings({ lte_backup: $("#lteOn").checked, lte_apn: $("#lteApn").value }, msg)) setTimeout(async () => { await pollStatus(); renderLte(); }, 4000);
-}
-$("#lteOn").onchange = () => saveLte($("#lteOn").checked ? "4G-back-up staat aan" : "4G-back-up staat uit");
-$("#lteForm").onsubmit = e => { e.preventDefault(); saveLte("4G-instellingen opgeslagen"); };
-
-// ---------------------------------------------------------------- software-update
-const short = sha => sha ? sha.slice(0, 7) : "onbekend";
-const fmtDate = iso => new Date(iso).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
-let updTimer = null, updWasDown = false;
-function updText(u) {
-  const ver = `Geïnstalleerd: versie ${esc(status?.version || "")} <code>${short(u.current)}</code>`;
-  if (u.state === "queued" || u.state === "running") return `<span>⏳ ${esc(u.message || "Bezig…")}<br><small>${ver}</small></span>`;
-  if (u.state === "failed") return `<span>⚠ ${esc(u.message)}<br><small>${ver}</small></span>`;
-  if (u.state === "done" && Date.now() - u.at < 3600e3) return `<span>✓ ${esc(u.message)}<br><small>${ver}</small></span>`;
-  return `<span>${ver}</span>`;
-}
-async function loadUpdate() {
-  try { const u = await api("/api/update"); $("#updNow").innerHTML = updText(u); if (u.state === "queued" || u.state === "running") followUpdate(); }
-  catch (e) { $("#updNow").textContent = e.message; }
-}
-$("#updCheck").onclick = async () => {
-  const b = $("#updCheck"); b.disabled = true; b.textContent = "Controleren…";
-  try {
-    const r = await api("/api/update/check", { method: "POST" });
-    $("#updGo").classList.toggle("hidden", !r.update_available);
-    $("#updChanges").innerHTML = !r.update_available
-      ? `<p class="small" style="margin:12px 0 0">✓ Je hebt de nieuwste versie (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)}).</p>`
-      : `<p class="small" style="margin:12px 0 0"><strong>Nieuwe versie beschikbaar</strong> (<code>${short(r.latest.sha)}</code>, ${fmtDate(r.latest.date)})${r.ahead_by ? ` · ${r.ahead_by} wijziging(en)` : ""}:</p>
-         <ul class="upd-list">${r.changes.map(c => `<li><code>${short(c.sha)}</code><span>${esc(c.message)}</span><small>${fmtDate(c.date)}</small></li>`).join("")}</ul>`;
-  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Controleren op updates"; }
-};
-$("#updGo").onclick = async () => {
-  if (!confirm("Nu bijwerken? De gateway is ongeveer een minuut niet bereikbaar. Sms'jes die in die tijd binnenkomen worden daarna alsnog doorgestuurd.")) return;
-  try { await api("/api/update/start", { method: "POST" }); $("#updGo").classList.add("hidden"); $("#updChanges").innerHTML = ""; followUpdate(); }
-  catch (e) { fail(e); }
-};
-function followUpdate() {
-  clearTimeout(updTimer);
-  updTimer = setTimeout(async () => {
-    let u;
-    try { u = await api("/api/update"); }
-    catch (e) { updWasDown = true; $("#updNow").innerHTML = "<span>⏳ Gateway herstart…</span>"; return followUpdate(); }
-    $("#updNow").innerHTML = updText(u);
-    if (u.state === "queued" || u.state === "running") return followUpdate();
-    if (u.state === "done") { toast(u.message); if (updWasDown || u.current !== status?.commit) setTimeout(() => location.reload(), 1500); }
-    if (u.state === "failed") fail(new Error(u.message));
-    updWasDown = false;
-  }, 3000);
-}
-$("#updLogBtn").onclick = async () => {
-  const pre = $("#updLog");
-  if (!pre.classList.contains("hidden")) return pre.classList.add("hidden");
-  try { const r = await api("/api/update/log"); pre.textContent = r.log || "Nog geen update uitgevoerd."; pre.classList.remove("hidden"); } catch (e) { fail(e); }
-};
-
-// ---------------------------------------------------------------- wifi
-const wbars = sig => `<span class="wbars" title="${sig}%">${[1, 2, 3, 4].map(i => `<i class="${sig >= i * 22 ? "on" : ""}"></i>`).join("")}</span>`;
-const LOCK = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;opacity:.6"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z"/></svg>';
-let wifiNet = null;
-async function loadWifi() {
-  let w;
-  try { w = await api("/api/wifi"); } catch (e) { $("#wifiNow").textContent = e.message; return; }
-  const card = $("#wifiCard");
-  if (!w.available) {
-    $("#wifiNow").textContent = w.error || "Wifi niet beschikbaar";
-    $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = true);
-    return;
-  }
-  $$("#wifiCard button, #wifiRadio").forEach(b => b.disabled = false);
-  $("#wifiRadio").checked = w.radio;
-  $("#wifiNow").innerHTML = !w.radio ? "Wifi staat uit"
-    : w.ssid ? `${wbars(w.signal)}<span>Verbonden met <strong>${esc(w.ssid)}</strong>${w.ip ? " · " + esc(w.ip) : ""}</span>`
-    : "Niet verbonden met wifi";
-  $("#wifiSaved").innerHTML = (w.saved || []).length ? `<div class="wifi-saved">${w.saved.map(n =>
-    `<span class="chip">${esc(n.name)} <button type="button" data-forget="${esc(n.name)}" title="Vergeten">×</button></span>`).join("")}</div>` : "";
-  card.dataset.connected = w.ssid || "";
-}
-$("#wifiRadio").onchange = async e => {
-  try { await api("/api/wifi/radio", { method: "POST", body: { on: e.target.checked } }); toast(e.target.checked ? "Wifi staat aan" : "Wifi staat uit"); setTimeout(loadWifi, 1500); }
-  catch (err) { e.target.checked = !e.target.checked; fail(err); }
-};
-$("#wifiScan").onclick = async () => {
-  const b = $("#wifiScan"); b.disabled = true; b.textContent = "Zoeken…";
-  try {
-    const r = await api("/api/wifi/scan", { method: "POST" });
-    $("#wifiList").innerHTML = r.networks.length ? r.networks.map((n, i) => `<div class="wifi-net" data-i="${i}">
-      ${wbars(n.signal)}<span class="grow">${esc(n.ssid)}</span>${n.in_use ? '<span class="chip ok">verbonden</span>' : ""}${n.secure ? LOCK : ""}</div>`).join("")
-      : '<p class="muted small">Geen netwerken gevonden.</p>';
-    $("#wifiList").nets = r.networks;
-  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "Netwerken zoeken"; }
-};
-function openWifi(net) {
-  wifiNet = net;
-  $("#wifiDlgTitle").textContent = net ? `Verbinden met ${net.ssid}` : "Verborgen netwerk";
-  $("#wifiSsidWrap").classList.toggle("hidden", !!net);
-  $("#wifiPwWrap").classList.toggle("hidden", !!net && !net.secure);
-  $("#wifiShowWrap").classList.toggle("hidden", !!net && !net.secure);
-  $("#wifiSsid").value = ""; $("#wifiPw").value = ""; $("#wifiShowPw").checked = false; $("#wifiPw").type = "password";
-  $("#wifiDlg").showModal();
-}
-$("#wifiList").onclick = e => { const row = e.target.closest(".wifi-net"); if (!row) return; const n = $("#wifiList").nets[+row.dataset.i]; if (!n.in_use) openWifi(n); };
-$("#wifiHidden").onclick = () => openWifi(null);
-$("#wifiShowPw").onchange = e => $("#wifiPw").type = e.target.checked ? "text" : "password";
-$("#wifiForm").addEventListener("submit", async e => {
-  if (e.submitter?.value !== "ok") return;
-  e.preventDefault();
-  const ssid = wifiNet ? wifiNet.ssid : $("#wifiSsid").value.trim();
-  const b = $("#wifiGo"); b.disabled = true; b.textContent = "Verbinden…";
-  try {
-    const r = await api("/api/wifi/connect", { method: "POST", body: { ssid, password: $("#wifiPw").value, hidden: !wifiNet } });
-    $("#wifiDlg").close(); toast(`Verbonden met ${ssid}${r.ip ? " (" + r.ip + ")" : ""}`); $("#wifiList").innerHTML = ""; loadWifi(); pollStatus();
-  } catch (err) { fail(err); } finally { b.disabled = false; b.textContent = "Verbinden"; }
-});
-$("#wifiSaved").onclick = async e => {
-  const name = e.target.dataset?.forget; if (!name) return;
-  const cur = $("#wifiCard").dataset.connected === name;
-  if (!confirm(`Wifi-netwerk ‘${name}’ vergeten?${cur ? " De gateway verbreekt dan de wifi-verbinding." : ""}`)) return;
-  try { await api("/api/wifi/forget", { method: "POST", body: { name } }); toast("Netwerk vergeten"); loadWifi(); } catch (err) { fail(err); }
-};
-
-boot();
+    boot();
   } catch (err) { $("#loginErr").textContent = err.message; }
 });
 $("#logoutBtn").onclick = async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); showLogin(); };
@@ -652,9 +518,22 @@ async function loadWifi() {
     `<span class="chip">${esc(n.name)} <button type="button" data-forget="${esc(n.name)}" title="Vergeten">×</button></span>`).join("")}</div>` : "";
   card.dataset.connected = w.ssid || "";
 }
+// Acties die de verbinding met de gateway kunnen verbreken: de server vraagt eerst om bevestiging.
+async function riskyWifi(path, body) {
+  try { return await api(path, { method: "POST", body }); }
+  catch (err) {
+    if (!err.data?.needs_confirm) throw err;
+    if (!confirm("⚠ " + err.message)) return null;
+    return await api(path, { method: "POST", body: { ...body, confirm: true } });
+  }
+}
 $("#wifiRadio").onchange = async e => {
-  try { await api("/api/wifi/radio", { method: "POST", body: { on: e.target.checked } }); toast(e.target.checked ? "Wifi staat aan" : "Wifi staat uit"); setTimeout(loadWifi, 1500); }
-  catch (err) { e.target.checked = !e.target.checked; fail(err); }
+  const on = e.target.checked;
+  try {
+    const r = await riskyWifi("/api/wifi/radio", { on });
+    if (!r) { e.target.checked = !on; return; }
+    toast(on ? "Wifi staat aan" : "Wifi staat uit"); setTimeout(loadWifi, 1500);
+  } catch (err) { e.target.checked = !on; fail(err); }
 };
 $("#wifiScan").onclick = async () => {
   const b = $("#wifiScan"); b.disabled = true; b.textContent = "Zoeken…";
@@ -691,8 +570,8 @@ $("#wifiForm").addEventListener("submit", async e => {
 $("#wifiSaved").onclick = async e => {
   const name = e.target.dataset?.forget; if (!name) return;
   const cur = $("#wifiCard").dataset.connected === name;
-  if (!confirm(`Wifi-netwerk ‘${name}’ vergeten?${cur ? " De gateway verbreekt dan de wifi-verbinding." : ""}`)) return;
-  try { await api("/api/wifi/forget", { method: "POST", body: { name } }); toast("Netwerk vergeten"); loadWifi(); } catch (err) { fail(err); }
+  if (!cur && !confirm(`Wifi-netwerk ‘${name}’ vergeten?`)) return;
+  try { if (await riskyWifi("/api/wifi/forget", { name })) { toast("Netwerk vergeten"); loadWifi(); } } catch (err) { fail(err); }
 };
 
 boot();

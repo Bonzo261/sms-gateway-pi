@@ -7,6 +7,13 @@ class WifiError(Exception):
     pass
 
 
+class NeedsConfirm(WifiError):
+    """De actie kan de verbinding met de gateway verbreken; eerst bevestigen."""
+
+
+FAILSAFE_SECONDS = 300  # wifi vanzelf weer aan na 5 minuten zonder kabel
+
+
 def _nmcli(*args, timeout=30):
     try:
         p = subprocess.run(["nmcli", *args], capture_output=True, text=True, timeout=timeout)
@@ -119,12 +126,86 @@ def connect(ssid, password="", hidden=False):
     return status()
 
 
-def forget(name):
-    names = [s["name"] for s in status().get("saved", [])]
-    if name not in names:
+def client_iface(ip):
+    """Via welke netwerkaansluiting komt deze bezoeker binnen (bv. 'wlan0', 'eth0', 'lo')?"""
+    try:
+        out = subprocess.run(["ip", "-j", "route", "get", ip], capture_output=True, text=True, timeout=5).stdout
+        import json
+        routes = json.loads(out or "[]")
+        return routes[0].get("dev") if routes else None
+    except Exception:
+        return None
+
+
+def wired_up(exclude=()):
+    """Is er een werkende kabelverbinding (de 4G-module telt niet mee)?"""
+    try:
+        return any(d["type"] == "ethernet" and d["state"] == "connected" and d["device"] not in exclude
+                   for d in (dict(zip(("device", "type", "state"), r[:3]))
+                             for r in _rows(_nmcli("-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device")) if len(r) >= 3))
+    except WifiError:
+        return True  # bij twijfel niet ingrijpen
+
+
+def _risk(client_ip, exclude, forget=False):
+    """Geeft een waarschuwing terug als de actie de beheerder buitensluit, anders None."""
+    dev = _device()
+    via_wifi = bool(dev and client_ip and client_iface(client_ip) == dev["device"])
+    cable = wired_up(exclude)
+    back = ("Na 5 minuten zonder netwerkkabel zet de gateway de wifi vanzelf weer aan." if not forget else
+            "Het netwerk is dan niet meer bekend; je moet het opnieuw instellen via een netwerkkabel.")
+    if via_wifi and not cable:
+        return ("Je bent via wifi met de gateway verbonden en er zit geen netwerkkabel in. "
+                f"Daarna kun je de webinterface niet meer bereiken. {back} Toch doorgaan?")
+    if via_wifi:
+        return ("Je bent via wifi met de gateway verbonden; die verbinding valt nu weg. "
+                "Via de netwerkkabel blijft de gateway bereikbaar. Toch doorgaan?")
+    if not cable:
+        return ("Er zit geen netwerkkabel in. Zonder wifi is de gateway alleen nog via 4G online en is de "
+                f"webinterface niet bereikbaar. {back} Toch doorgaan?")
+    return None
+
+
+def forget(name, client_ip=None, confirm=False, exclude=()):
+    st = status()
+    if name not in [s["name"] for s in st.get("saved", [])]:
         raise WifiError("Onbekend wifi-netwerk")
+    if not confirm and st.get("connection") == name:
+        msg = _risk(client_ip, exclude, forget=True)
+        if msg:
+            raise NeedsConfirm(msg)
     _nmcli("connection", "delete", "id", name)
 
 
-def set_radio(on):
+def set_radio(on, client_ip=None, confirm=False, exclude=()):
+    if not on and not confirm:
+        msg = _risk(client_ip, exclude)
+        if msg:
+            raise NeedsConfirm(msg)
     _nmcli("radio", "wifi", "on" if on else "off")
+
+
+class Failsafe:
+    """Zet de wifi weer aan als hij uit staat en er 5 minuten geen netwerkkabel is."""
+
+    def __init__(self):
+        self.since = None
+
+    def check(self, exclude=(), now=None):
+        import time
+        now = now or time.time()
+        try:
+            radio_off = _nmcli("radio", "wifi").strip() != "enabled"
+        except WifiError:
+            return False
+        if not radio_off or wired_up(exclude):
+            self.since = None
+            return False
+        if self.since is None:
+            self.since = now
+            return False
+        if now - self.since >= FAILSAFE_SECONDS:
+            _nmcli("radio", "wifi", "on")
+            self.since = None
+            return True
+        return False

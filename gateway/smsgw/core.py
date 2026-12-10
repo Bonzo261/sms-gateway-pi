@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-from . import lte, update
+from . import lte, update, wifi
 from .db import DB, now_ms
 
 log = logging.getLogger("gateway")
@@ -192,6 +192,7 @@ class Gateway:
         self.network = {}
         self.lte_state = {}
         self.wake_network = threading.Event()
+        self.wifi_failsafe = wifi.Failsafe()
         self.stop = threading.Event()
         self.wake_sender = threading.Event()
         self.portal = {"at": 0, "ok": None, "info": ""}
@@ -435,6 +436,9 @@ class Gateway:
                 self.lte_state = lte.apply(bool(self.setting("lte_backup")), self.setting("lte_apn") or "",
                                            self.modem_status.get("net_iface"))
                 self.network = lte.status(self.modem_status.get("net_iface"))
+                lte_ifaces = tuple(x for x in (self.modem_status.get("net_iface"), self.network.get("lte_iface")) if x)
+                if self.wifi_failsafe.check(lte_ifaces):
+                    log.warning("Wifi stond 5 minuten uit zonder netwerkkabel; wifi is weer aangezet")
             except Exception as e:
                 log.warning("Netwerkcontrole mislukt: %s", e)
             self.wake_network.wait(60)
